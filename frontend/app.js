@@ -319,15 +319,15 @@ function initCharts() {
     const gridColor = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)";
     if (typeof Chart !== "undefined") {
         Chart.defaults.color = textColor;
-        Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+        Chart.defaults.font.family = "'Geist', system-ui, -apple-system, sans-serif";
     }
     const base = {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
         scales: {
-            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'JetBrains Mono', monospace" } } },
-            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'JetBrains Mono', monospace" } } }
+            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'Geist Mono', monospace" } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'Geist Mono', monospace" } } }
         },
         plugins: {
             tooltip: {
@@ -336,8 +336,8 @@ function initCharts() {
                 borderWidth: 1,
                 padding: 10,
                 cornerRadius: 8,
-                titleFont: { family: "'Plus Jakarta Sans', sans-serif", weight: '600' },
-                bodyFont: { family: "'JetBrains Mono', monospace" }
+                titleFont: { family: "'Geist', sans-serif", weight: '600' },
+                bodyFont: { family: "'Geist Mono', monospace" }
             }
         }
     };
@@ -347,7 +347,7 @@ function initCharts() {
         options: {
             ...base, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
             elements: { line: { tension: 0.35, borderWidth: 1.75 } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } }
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } }
         }
     });
 
@@ -358,7 +358,7 @@ function initCharts() {
             responsive: true,
             maintainAspectRatio: false,
             scales: { x: { display: false }, y: { display: false } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } },
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } },
             cutout: "75%"
         }
     });
@@ -367,9 +367,9 @@ function initCharts() {
         type: "line", data: { labels: [], datasets: [] },
         options: {
             ...base, spanGaps: false,
-            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%", font: { family: "'JetBrains Mono', monospace" } } } },
+            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%", font: { family: "'Geist Mono', monospace" } } } },
             elements: { line: { tension: 0.35, borderWidth: 2 } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } }
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } }
         }
     });
 
