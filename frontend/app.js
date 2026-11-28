@@ -4,8 +4,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
 const num = (x, d = 2) => (x === null || x === undefined ? "n/a" : Number(x).toFixed(d));
 const pct = (x, d = 0) => (x === null || x === undefined ? "n/a" : (x * 100).toFixed(d) + "%");
 const COLORS = {
-    Benign: "#10b981", "DoS/DDoS": "#ef4444", Recon: "#f97316", "Brute force": "#8b5cf6",
-    "Web attack": "#2563eb", Botnet: "#ec4899", Infiltration: "#a855f7", Exploit: "#64748b", Other: "#71717a"
+    Benign: "#10b981", "DoS/DDoS": "#f43f5e", Recon: "#fb923c", "Brute force": "#a855f7",
+    "Web attack": "#38bdf8", Botnet: "#f472b6", Infiltration: "#c084fc", Exploit: "#e879f9", Other: "#94a3b8"
 };
 const FAMILIES = ["Benign", "DoS/DDoS", "Recon", "Brute force", "Web attack", "Botnet", "Infiltration", "Exploit", "Other"];
 
@@ -84,6 +84,7 @@ function switchTab(tabId) {
     const titles = {
         live: "Live Threat Feed",
         incidents: "Incidents & Triage",
+        soar: "Active Defense & SOAR",
         models: "Model Health & XAI",
         ingestion: "Data Ingestion Pipeline",
         users: "Access Control & RBAC"
@@ -93,11 +94,14 @@ function switchTab(tabId) {
     if (tabId === "users" && currentUser?.role === "admin") {
         loadUsers();
     }
+    if (tabId === "soar" && typeof window.loadSOAR === "function") {
+        window.loadSOAR();
+    }
 }
 
 function initRouting() {
     const hash = (window.location.hash || "").replace("#/", "");
-    const valid = ["live", "incidents", "models", "ingestion", "users"];
+    const valid = ["live", "incidents", "soar", "models", "ingestion", "users"];
     const initial = valid.includes(hash) ? hash : "live";
     switchTab(initial);
 
@@ -281,10 +285,13 @@ function initWebSocket() {
     ws.onmessage = (event) => {
         try {
             const msg = JSON.parse(event.data);
-            if (msg.type === "tick" || msg.type === "connected") {
+            if (msg.type === "tick" || msg.type === "connected" || msg.type === "soar_update") {
                 refresh();
                 if (typeof window.loadIncidents === "function") {
                     window.loadIncidents();
+                }
+                if (typeof window.loadSOAR === "function") {
+                    window.loadSOAR();
                 }
             }
         } catch (e) { /* ignore parse error */ }
@@ -309,18 +316,29 @@ let chartsOk = false;
 function initCharts() {
     const isDark = document.documentElement.getAttribute("data-theme") !== "light";
     const textColor = isDark ? "#94a3b8" : "#475569";
-    const gridColor = isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.06)";
+    const gridColor = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)";
     if (typeof Chart !== "undefined") {
         Chart.defaults.color = textColor;
-        Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+        Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
     }
     const base = {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
         scales: {
-            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } },
-            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } }
+            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'JetBrains Mono', monospace" } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'JetBrains Mono', monospace" } } }
+        },
+        plugins: {
+            tooltip: {
+                backgroundColor: "rgba(15, 19, 27, 0.94)",
+                borderColor: "rgba(255, 255, 255, 0.12)",
+                borderWidth: 1,
+                padding: 10,
+                cornerRadius: 8,
+                titleFont: { family: "'Plus Jakarta Sans', sans-serif", weight: '600' },
+                bodyFont: { family: "'JetBrains Mono', monospace" }
+            }
         }
     };
 
@@ -328,18 +346,20 @@ function initCharts() {
         type: "line", data: { labels: [], datasets: [] },
         options: {
             ...base, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
-            elements: { line: { tension: 0.1, borderWidth: 1.5 } },
-            plugins: { legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 10.5 } } } }
+            elements: { line: { tension: 0.35, borderWidth: 1.75 } },
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } }
         }
     });
 
     familyChart = new Chart($("familyChart"), {
         type: "doughnut",
-        data: { labels: [], datasets: [{ data: [], backgroundColor: [] }] },
+        data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 0 }] },
         options: {
-            ...base,
-            plugins: { legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 10.5 } } } },
-            cutout: "70%"
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { x: { display: false }, y: { display: false } },
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } },
+            cutout: "75%"
         }
     });
 
@@ -347,22 +367,22 @@ function initCharts() {
         type: "line", data: { labels: [], datasets: [] },
         options: {
             ...base, spanGaps: false,
-            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%" } } },
-            elements: { line: { tension: 0.1, borderWidth: 1.5 } },
-            plugins: { legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 10.5 } } } }
+            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%", font: { family: "'JetBrains Mono', monospace" } } } },
+            elements: { line: { tension: 0.35, borderWidth: 2 } },
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Plus Jakarta Sans', sans-serif" } } } }
         }
     });
 
     portsChart = new Chart($("portsChart"), {
         type: "bar",
-        data: { labels: [], datasets: [{ label: "Flows", data: [], backgroundColor: "#f97316", borderRadius: 2 }] },
-        options: { ...base, plugins: { legend: { display: false } } }
+        data: { labels: [], datasets: [{ label: "Flows", data: [], backgroundColor: "#818cf8", borderRadius: 6 }] },
+        options: { ...base, plugins: { ...base.plugins, legend: { display: false } } }
     });
 
     histChart = new Chart($("histChart"), {
         type: "bar",
-        data: { labels: [], datasets: [{ label: "Flows", data: [], backgroundColor: "#2563eb", borderRadius: 2 }] },
-        options: { ...base, plugins: { legend: { display: false } } }
+        data: { labels: [], datasets: [{ label: "Flows", data: [], backgroundColor: "#38bdf8", borderRadius: 6 }] },
+        options: { ...base, plugins: { ...base.plugins, legend: { display: false } } }
     });
 
     chartsOk = true;
@@ -395,15 +415,31 @@ function updateCharts(s) {
     }
 }
 
-// ---------- Rendering ----------
+// ---------- Rendering & Aesthetics ----------
+const KPI_ICONS = {
+    "Attack rate (overall)": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.75"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+    "Critical (open)": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f43f5e" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    "Escalated": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fb923c" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    "Avg confidence": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#818cf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
+    "Anomalies (score > 1)": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/><line x1="12" y1="3" x2="12" y2="21"/></svg>`,
+    "Current share (~30 s)": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.75"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+    "Next 30 s forecast": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#818cf8" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`,
+    "Next 60 s avg": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+    "Risk level": `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#f43f5e" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+};
+
 function kpiHtml(items) {
     return items.map(([l, v]) => {
         const isCrit = l === "Critical (open)" && Number(v) > 0;
+        const icon = KPI_ICONS[l] || `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.6"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>`;
         return `
         <div class="kpi-card ${isCrit ? 'crit-alert' : ''}">
             <div class="kpi-header">
                 <span class="kpi-label">${esc(l)}</span>
-                ${isCrit ? '<span class="kpi-badge-alert">ACTIVE</span>' : ''}
+                <div style="display:flex; align-items:center; gap:6px;">
+                    ${isCrit ? '<span class="kpi-badge-alert">ACTIVE</span>' : ''}
+                    ${icon}
+                </div>
             </div>
             <div class="kpi-value">${esc(v)}</div>
         </div>`;
@@ -454,7 +490,7 @@ function render(s) {
                 <td><span class="status-pill ${esc(r.verdict)}">${esc(r.verdict)}</span></td>
                 <td><span style="font-weight:600;">${esc(r.predicted)}</span></td>
                 <td><span class="mono">${num(r.confidence)}</span></td>
-                <td><span class="mono">${esc(r.src_ip)} <span style="color:var(--text-muted); font-size:11px;">→</span> ${esc(r.dst_ip)}:${esc(r.dst_port)}</span></td>
+                <td><span class="mono">${esc(r.src_ip)} <span style="color:var(--primary); margin:0 3px;">→</span> ${esc(r.dst_ip)}<span style="color:#818cf8; font-weight:600;">:${esc(r.dst_port)}</span></span></td>
             </tr>`).join("") + "</tbody>";
     }
 
@@ -481,7 +517,7 @@ function render(s) {
           <td><span class="mono">${num(r.confidence)}</span></td>
           <td><span class="mono">${num(r.attack_score)}</span></td>
           <td><span class="mono">${num(r.anomaly_score)}</span></td>
-          <td><span class="mono">${esc(r.src_ip)} <span style="color:var(--text-muted); font-size:11px;">→</span> ${esc(r.dst_ip)}:${esc(r.dst_port)}</span></td>
+          <td><span class="mono">${esc(r.src_ip)} <span style="color:var(--primary); margin:0 3px;">→</span> ${esc(r.dst_ip)}<span style="color:#818cf8; font-weight:600;">:${esc(r.dst_port)}</span></span></td>
           <td>
               <div class="btn-action-group">
                   <button class="btn-table-action" data-id="${esc(r.event_id)}" data-status="Acknowledged" ${triageDisabled}>Ack</button>
@@ -531,14 +567,16 @@ function renderForecast(fc) {
             {
                 label: "Observed attack share",
                 data: fc.observed.concat(Array(fc.forecast.length).fill(null)),
-                borderColor: "#2563eb", backgroundColor: "rgba(37, 99, 235, 0.1)",
-                fill: true, tension: 0.1, borderWidth: 1.5
+                borderColor: "#6366f1", backgroundColor: "rgba(99, 102, 241, 0.08)",
+                fill: true, tension: 0.35, borderWidth: 2,
+                pointRadius: 2.5, pointHoverRadius: 5, pointBackgroundColor: "#818cf8"
             },
             {
                 label: "Holt forecast",
                 data: Array(fc.observed.length - 1).fill(null).concat([fc.observed[fc.observed.length - 1]]).concat(fc.forecast),
-                borderColor: "#ef4444", backgroundColor: "rgba(239, 68, 68, 0.1)",
-                borderDash: [4, 4], fill: true, tension: 0.1, borderWidth: 1.5
+                borderColor: "#f43f5e", backgroundColor: "rgba(244, 63, 94, 0.08)",
+                borderDash: [5, 4], fill: true, tension: 0.35, borderWidth: 2,
+                pointRadius: 2.5, pointHoverRadius: 5, pointBackgroundColor: "#f43f5e"
             }
         ];
         forecastChart.update();
@@ -649,6 +687,10 @@ async function openDrawer(id) {
     const top3 = String(r.top3 || "").split(" | ").map((t) => `<li>${esc(t)}</li>`).join("");
     const isViewer = currentUser && currentUser.role === "viewer";
     const triageDisabled = isViewer ? 'disabled title="Analyst permission required"' : '';
+    const isQuarantined = Boolean(r.is_quarantined);
+    const soarBtnHtml = isQuarantined
+        ? `<button class="btn-table-action" style="background:rgba(16,185,129,0.15); color:#10b981; border:1px solid rgba(16,185,129,0.3);" data-soar-action="release" data-ip="${esc(r.src_ip)}" ${triageDisabled}>Unblock Host</button>`
+        : `<button class="btn-table-action danger" data-soar-action="block" data-ip="${esc(r.src_ip)}" data-sev="${esc(r.severity)}" data-reason="${esc(r.predicted)}" ${triageDisabled}>Quarantine Host</button>`;
 
     $("drawerBody").innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid var(--border-base); padding-bottom:10px;">
@@ -675,6 +717,18 @@ async function openDrawer(id) {
         <button class="btn-table-action" data-id="${esc(r.event_id)}" data-status="Acknowledged" ${triageDisabled}>Acknowledge</button>
         <button class="btn-table-action" data-id="${esc(r.event_id)}" data-status="False positive" ${triageDisabled}>False Positive</button>
         <button class="btn-table-action danger" data-id="${esc(r.event_id)}" data-status="Escalated" ${triageDisabled}>Escalate</button>
+    </div>
+    <div style="margin-top:18px; padding:12px; background:var(--bg-surface-elevated); border:1px solid var(--border-base); border-radius:6px;">
+        <div style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+            <span>Active Defense & SOAR</span>
+            ${isQuarantined ? '<span class="quarantine-badge active"><span class="pulse-dot-red"></span> Quarantined</span>' : '<span class="badge-tag">Standing By</span>'}
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            ${soarBtnHtml}
+            <button class="btn-table-action" data-soar-action="rules" data-ip="${esc(r.src_ip)}" data-port="${esc(r.dst_port)}" data-sev="${esc(r.severity)}" data-reason="${esc(r.predicted)}">
+                View Firewall Rules
+            </button>
+        </div>
     </div>`;
     $("drawer").classList.remove("hidden");
 }
@@ -686,6 +740,38 @@ if ($("drawer")) {
         if (b && !b.disabled) {
             api("/api/status", { event_id: Number(b.dataset.id), status: b.dataset.status })
                 .then(() => { refresh(); openDrawer(Number(b.dataset.id)); });
+            return;
+        }
+
+        const actBtn = e.target.closest("button[data-soar-action]");
+        if (actBtn && !actBtn.disabled) {
+            const action = actBtn.dataset.soarAction;
+            const targetIp = actBtn.dataset.ip;
+            if (action === "block") {
+                api("/api/soar/block", {
+                    ip: targetIp,
+                    severity: actBtn.dataset.sev || "High",
+                    reason: actBtn.dataset.reason || "Manual Alert Drawer Quarantine",
+                    duration_s: 900
+                }).then(() => {
+                    refresh();
+                    openDrawer(Number(id));
+                    if (typeof window.loadSOAR === "function") window.loadSOAR();
+                }).catch(err => alert("Quarantine failed: " + err.message));
+            } else if (action === "release") {
+                api("/api/soar/release", {
+                    ip: targetIp,
+                    reason: "Released from Alert Drawer"
+                }).then(() => {
+                    refresh();
+                    openDrawer(Number(id));
+                    if (typeof window.loadSOAR === "function") window.loadSOAR();
+                }).catch(err => alert("Release failed: " + err.message));
+            } else if (action === "rules") {
+                if (typeof window.openFirewallRules === "function") {
+                    window.openFirewallRules(targetIp, actBtn.dataset.port, actBtn.dataset.sev, actBtn.dataset.reason);
+                }
+            }
         }
     });
 }

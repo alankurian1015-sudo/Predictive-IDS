@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sklearn.metrics import precision_recall_fscore_support
 
-from backend import auth, extras
+from backend import auth, extras, soar
 from backend.auth import authenticate_websocket, get_current_user, require_role
 from backend.common import SEV_ORDER, STATUSES, norm_label
 from backend.detector import Detector
@@ -159,6 +159,9 @@ def step():
     new["seen_at"] = pd.Timestamp.now()
     new.insert(0, "event_id", range(S["next_id"], S["next_id"] + len(new)))
     new["status"] = "New"
+    if "src_ip" in new.columns:
+        for sip in new["src_ip"].dropna():
+            soar.soar_engine.is_blocked(str(sip))
     S["next_id"] += len(new)
     S["alerts"] = pd.concat([S["alerts"], new], ignore_index=True).tail(MAX_ROWS)
     S["version"] += 1
@@ -325,6 +328,7 @@ def alert(event_id: int, user: dict = Depends(get_current_user)):
         return {"found": False}
     r = records(row.iloc[[0]])[0]
     r["found"] = True
+    r["is_quarantined"] = soar.soar_engine.is_blocked(str(r.get("src_ip", "")))
     return r
 
 
@@ -511,6 +515,9 @@ async def websocket_endpoint(websocket: WebSocket):
     except Exception:
         await ws_manager.disconnect(websocket)
 
+
+soar.soar_ctx.update(notify_ws=notify_ws)
+app.include_router(soar.router)
 
 extras.ctx.update(S=S, LOCK=LOCK, det=det, stream=stream, notify_ws=notify_ws)
 app.include_router(extras.router)

@@ -91,9 +91,15 @@ async function loadIncidents() {
                 d.incidents.map((r) => {
                     const a = `data-ip="${esc(r.src_ip)}" data-fam="${esc(r.family)}" data-first="${esc(r.first_id)}" data-last="${esc(r.last_id)}"`;
                     const predHtml = renderStepper(r.prediction);
+                    const qTag = r.is_quarantined
+                        ? `<span class="quarantine-badge active" style="margin-left:4px; font-size:10px; padding:1px 5px;" title="Host actively quarantined"><span class="pulse-dot-red"></span> BLOCKED</span>`
+                        : '';
+                    const containBtn = r.is_quarantined
+                        ? `<button class="btn-table-action" data-soar-unblock="${esc(r.src_ip)}" title="Release quarantine" ${triageDisabled} style="color:#10b981; border-color:rgba(16,185,129,0.3);">Release</button>`
+                        : `<button class="btn-table-action danger" data-soar-contain="${esc(r.src_ip)}" data-sev="${esc(r.severity)}" data-fam="${esc(r.family)}" title="Execute Active Defense Quarantine" ${triageDisabled}>Contain</button>`;
                     return `<tr>
                         <td><span class="inc-sev-${esc(r.severity)}" style="font-size:11.5px; text-transform:uppercase;">${esc(r.severity)}</span></td>
-                        <td><span class="mono" style="font-weight:600;">${esc(r.src_ip)}</span></td>
+                        <td><span class="mono" style="font-weight:600;">${esc(r.src_ip)}</span>${qTag}</td>
                         <td><span style="font-weight:600;">${esc(r.label)}</span> <span style="color:var(--text-muted); font-size:11px;">(${esc(r.family)})</span></td>
                         <td>${predHtml}</td>
                         <td><span class="mono">${r.n.toLocaleString()}</span></td>
@@ -107,6 +113,7 @@ async function loadIncidents() {
                                 <button class="btn-table-action" ${a} data-status="Acknowledged" ${triageDisabled}>Ack</button>
                                 <button class="btn-table-action" ${a} data-status="False positive" ${triageDisabled}>FP</button>
                                 <button class="btn-table-action danger" ${a} data-status="Escalated" ${triageDisabled}>Escalate</button>
+                                ${containBtn}
                             </div>
                         </td>
                     </tr>`;
@@ -120,6 +127,36 @@ window.loadIncidents = loadIncidents;
 
 if ($("incidents")) {
     $("incidents").addEventListener("click", async (e) => {
+        const containBtn = e.target.closest("button[data-soar-contain]");
+        if (containBtn && !containBtn.disabled) {
+            try {
+                await api("/api/soar/block", {
+                    ip: containBtn.dataset.soarContain,
+                    severity: containBtn.dataset.sev || "High",
+                    reason: `Active containment of ${containBtn.dataset.fam || 'threat'} incident`,
+                    duration_s: 900
+                });
+                if (typeof window.loadSOAR === "function") window.loadSOAR();
+            } catch (err) { alert("Quarantine failed: " + err.message); }
+            loadIncidents();
+            refresh();
+            return;
+        }
+
+        const unblockBtn = e.target.closest("button[data-soar-unblock]");
+        if (unblockBtn && !unblockBtn.disabled) {
+            try {
+                await api("/api/soar/release", {
+                    ip: unblockBtn.dataset.soarUnblock,
+                    reason: "Manual release from Incident Triage view"
+                });
+                if (typeof window.loadSOAR === "function") window.loadSOAR();
+            } catch (err) { alert("Release failed: " + err.message); }
+            loadIncidents();
+            refresh();
+            return;
+        }
+
         const b = e.target.closest("button[data-ip]");
         if (!b || b.disabled) return;
         try {

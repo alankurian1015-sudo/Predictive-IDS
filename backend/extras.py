@@ -11,6 +11,7 @@ from backend.auth import get_current_user, require_role
 from pydantic import BaseModel
 
 from backend.common import SEV_ORDER, STATUSES, family_of
+from backend.soar import soar_engine
 
 router = APIRouter()
 ctx = {}                       # filled in by server.py: S, LOCK, det, stream
@@ -62,7 +63,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
                 "next_vector": "SSH Brute Force",
                 "confidence": 0.84,
                 "eta": "60–120s",
-                "action": "Preemptively rate-limit Port 22 and monitor SSH auth log."
+                "action": "Preemptively rate-limit Port 22 and monitor SSH auth log.",
+                "playbook_id": "PB-05"
             }
         elif port in (21, 20):
             return {
@@ -73,7 +75,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
                 "next_vector": "FTP Brute Force",
                 "confidence": 0.81,
                 "eta": "60–120s",
-                "action": "Disable anonymous FTP; block source IP on Port 21."
+                "action": "Disable anonymous FTP; block source IP on Port 21.",
+                "playbook_id": "PB-05"
             }
         elif port in (80, 443, 8080, 8443):
             return {
@@ -84,7 +87,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
                 "next_vector": "Web Exploit / DoS",
                 "confidence": 0.79,
                 "eta": "90–180s",
-                "action": "Inspect HTTP requests; enforce WAF rate-limiting."
+                "action": "Inspect HTTP requests; enforce WAF rate-limiting.",
+                "playbook_id": "PB-03"
             }
         elif n_ports > 10:
             return {
@@ -95,7 +99,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
                 "next_vector": "Volumetric DoS Flood",
                 "confidence": 0.76,
                 "eta": "45–90s",
-                "action": "Broad sweep detected; prepare edge Anycast/scrubbing filters."
+                "action": "Broad sweep detected; prepare edge Anycast/scrubbing filters.",
+                "playbook_id": "PB-02"
             }
         else:
             return {
@@ -106,7 +111,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
                 "next_vector": "Targeted Service Probe",
                 "confidence": 0.72,
                 "eta": "60–150s",
-                "action": "Isolate targeted ports and monitor connection states."
+                "action": "Isolate targeted ports and monitor connection states.",
+                "playbook_id": "PB-05"
             }
 
     # 2. Credential Access / Brute Force (SSH-Patator, FTP-Patator)
@@ -119,7 +125,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
             "next_vector": "Infiltration / C2 Staging",
             "confidence": 0.82,
             "eta": "2–5 min",
-            "action": "Enforce MFA lockouts; terminate active sessions from this IP."
+            "action": "Enforce MFA lockouts; terminate active sessions from this IP.",
+            "playbook_id": "PB-01"
         }
 
     # 3. Web Attacks (SQL Injection, XSS, Command Injection)
@@ -132,7 +139,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
             "next_vector": "Data Exfiltration / Shell",
             "confidence": 0.78,
             "eta": "1–3 min",
-            "action": "Sanitize backend queries; inspect outbound traffic volume for exfiltration."
+            "action": "Sanitize backend queries; inspect outbound traffic volume for exfiltration.",
+            "playbook_id": "PB-03"
         }
 
     # 4. Denial of Service (DoS / DDoS)
@@ -145,7 +153,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
             "next_vector": "Secondary Multi-Vector Surge",
             "confidence": 0.86,
             "eta": "30–60s",
-            "action": "Activate SYN cookies; scale server replica pools."
+            "action": "Activate SYN cookies; scale server replica pools.",
+            "playbook_id": "PB-02"
         }
 
     # 5. Botnet / Command & Control
@@ -158,7 +167,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
             "next_vector": "Coordinated DDoS Attack",
             "confidence": 0.89,
             "eta": "30–90s",
-            "action": "Quarantine host immediately; sinkhole outbound C2 domains."
+            "action": "Quarantine host immediately; sinkhole outbound C2 domains.",
+            "playbook_id": "PB-04"
         }
 
     # 6. Infiltration / Exploits (Heartbleed, etc.)
@@ -171,7 +181,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
             "next_vector": "Privilege Escalation / Pivot",
             "confidence": 0.83,
             "eta": "2–4 min",
-            "action": "Revoke internal access tokens; segment VLAN."
+            "action": "Revoke internal access tokens; segment VLAN.",
+            "playbook_id": "PB-04"
         }
 
     # Default fallback
@@ -183,7 +194,8 @@ def predict_next_attack(family, label, top_port, n_ports, count):
         "next_vector": "Follow-up Probe",
         "confidence": 0.65,
         "eta": "1–3 min",
-        "action": "Monitor flow stream for repeated pattern variations."
+        "action": "Monitor flow stream for repeated pattern variations.",
+        "playbook_id": "PB-05"
     }
 
 
@@ -229,6 +241,7 @@ def _incident_payload(df):
             "first": r.first_seen.strftime("%H:%M:%S"), "last": r.last_seen.strftime("%H:%M:%S"),
             "duration_s": float(r.duration_s), "severity": r.severity, "status": r.status,
             "mean_conf": float(r.mean_conf), "dst_ips": int(r.dst_ips), "dst_ports": int(r.dst_ports),
+            "is_quarantined": soar_engine.is_blocked(str(r.src_ip)),
             "prediction": pred})
     stage_counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
     for r in rows:

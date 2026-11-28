@@ -7,11 +7,10 @@
     <title>Predictive IDS · Enterprise Telemetry & Threat Correlation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <!-- Chart.js: local copy first, CDN fallback -->
-    <script src="chart.umd.min.js"></script>
-    <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>');</script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 
 <body>
@@ -54,6 +53,14 @@
                                 </svg>
                                 <span class="tab-title">Incidents & Triage</span>
                                 <span id="incNavBadge" class="tab-count hidden">0</span>
+                            </button>
+                            <button class="tab-item" data-tab="soar">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    <path d="m9 12 2 2 4-4"/>
+                                </svg>
+                                <span class="tab-title">Active Defense & SOAR</span>
+                                <span id="soarNavBadge" class="tab-count hidden">0</span>
                             </button>
                         </div>
                     </div>
@@ -197,8 +204,14 @@
                     </div>
 
                     <div class="filter-group">
-                        <button id="ff" class="btn-icon-subtle" title="Fast-forward buffer 60 ticks">FF 2m</button>
-                        <button id="clear" class="btn-icon-subtle" title="Clear buffer">Clear</button>
+                        <button id="ff" class="btn-icon-subtle" title="Fast-forward buffer 60 ticks">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
+                            <span>FF 2m</span>
+                        </button>
+                        <button id="clear" class="btn-icon-subtle" title="Clear buffer">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            <span>Clear</span>
+                        </button>
                         <a class="btn-icon-subtle" href="/api/export" id="exportLink" title="Export incident flows to CSV">
                             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                             <span>Export</span>
@@ -316,6 +329,128 @@
                             </div>
                             <div class="table-container">
                                 <table id="queue"></table>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- ================= VIEW: ACTIVE DEFENSE & SOAR ================= -->
+                    <div id="view-soar" class="page-view hidden">
+                        <!-- SOAR KPI Summary -->
+                        <div class="kpis" id="soarKpis" style="margin-bottom: 20px;">
+                            <div class="kpi-card" id="soarActiveCard">
+                                <div class="kpi-header">
+                                    <span class="kpi-label">Active Quarantines</span>
+                                    <span id="soarPulseBadge" class="pulse-dot-green"></span>
+                                </div>
+                                <div class="kpi-value" id="soarActiveCount">0</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-label">Historical Mitigations</span>
+                                </div>
+                                <div class="kpi-value" id="soarHistCount">0</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-label">Intercepted Flows</span>
+                                </div>
+                                <div class="kpi-value" id="soarInterceptedCount">0</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-header">
+                                    <span class="kpi-label">Active Defense Engine</span>
+                                </div>
+                                <div class="kpi-value" style="font-size:15px; font-weight:700; color:var(--status-safe); letter-spacing:0.02em;">ARMED &amp; ENFORCING</div>
+                            </div>
+                        </div>
+
+                        <!-- Active Quarantine Leases Table & Quick Containment Form -->
+                        <div class="soar-grid-leases">
+                            <section class="panel" style="margin-bottom:0;">
+                                <div class="panel-header">
+                                    <div>
+                                        <h3 class="panel-title">Active Quarantine Leases &amp; Containments</h3>
+                                        <span class="panel-subtitle">Live isolated hostile hosts with automatic lease expiration</span>
+                                    </div>
+                                    <button id="soarRefreshBtn" class="btn-icon-subtle" title="Refresh quarantines">
+                                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                                        <span>Refresh</span>
+                                    </button>
+                                </div>
+                                <div class="table-container">
+                                    <table id="quarantineTable">
+                                        <thead>
+                                            <tr>
+                                                <th>Status</th>
+                                                <th>Target Host</th>
+                                                <th>Severity</th>
+                                                <th>Threat Justification</th>
+                                                <th>Enacted By</th>
+                                                <th>Time Remaining</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="quarantineTableBody">
+                                            <tr><td colspan="7" style="color:var(--text-muted); text-align:center; padding:16px;">No active quarantined hosts.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <!-- Manual Host Containment Card -->
+                            <section class="panel" style="margin-bottom:0;">
+                                <div class="panel-header">
+                                    <div>
+                                        <h3 class="panel-title">Enforce Containment</h3>
+                                        <span class="panel-subtitle">Manual host quarantine lease</span>
+                                    </div>
+                                </div>
+                                <form id="manualBlockForm" style="display:flex; flex-direction:column; gap:10px;">
+                                    <div class="form-group">
+                                        <label for="blockIpInput">Target IP / Host</label>
+                                        <input type="text" id="blockIpInput" class="form-control" required placeholder="192.168.1.100" style="font-family:var(--font-mono);">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="blockDurationSelect">Quarantine Lease Duration</label>
+                                        <select id="blockDurationSelect" class="form-control">
+                                            <option value="300">5 Minutes (Transient probe)</option>
+                                            <option value="900" selected>15 Minutes (Standard cooldown)</option>
+                                            <option value="1800">30 Minutes (Brute force)</option>
+                                            <option value="3600">1 Hour (Severe surge)</option>
+                                            <option value="86400">24 Hours (Persistent adversary)</option>
+                                            <option value="0">Permanent (Zero-tolerance)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="blockSeveritySelect">Threat Severity</label>
+                                        <select id="blockSeveritySelect" class="form-control">
+                                            <option value="Critical">Critical</option>
+                                            <option value="High" selected>High</option>
+                                            <option value="Medium">Medium</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="blockReasonInput">Justification</label>
+                                        <input type="text" id="blockReasonInput" class="form-control" placeholder="SOC Analyst manual isolation">
+                                    </div>
+                                    <button type="submit" id="btnBlockSubmit" class="btn-primary-solid" style="background:#dc2626; border-color:#ef4444; margin-top:4px;">
+                                        Enforce Quarantine
+                                    </button>
+                                    <div id="blockFormMsg" class="mono" style="font-size:11px; min-height:16px;"></div>
+                                </form>
+                            </section>
+                        </div>
+
+                        <!-- Predefined SOAR Playbooks Catalog -->
+                        <section class="panel">
+                            <div class="panel-header">
+                                <div>
+                                    <h3 class="panel-title">Predefined SOAR Incident Response Playbooks</h3>
+                                    <span class="panel-subtitle">Automated workflows with multi-vector mitigation procedures</span>
+                                </div>
+                            </div>
+                            <div id="playbooksGrid" class="matrix-stages" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+                                <!-- Loaded via JS -->
                             </div>
                         </section>
                     </div>
@@ -525,8 +660,45 @@
         <div id="drawerBody"></div>
     </aside>
 
+    <!-- Defensive Firewall Rules Modal -->
+    <div id="rulesModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title" id="rulesModalTitle">Defensive Firewall Rules</h3>
+                    <span class="modal-subtitle" id="rulesModalSubtitle">Target IP: 192.168.1.100</span>
+                </div>
+                <button id="rulesModalClose" class="drawer-close" title="Close">✕</button>
+            </div>
+            <div class="modal-tabs" id="rulesTabs">
+                <button class="modal-tab-btn active" data-rule="iptables">Linux iptables</button>
+                <button class="modal-tab-btn" data-rule="nftables">nftables</button>
+                <button class="modal-tab-btn" data-rule="windows_firewall">Windows Firewall</button>
+                <button class="modal-tab-btn" data-rule="suricata_snort">Suricata / Snort</button>
+                <button class="modal-tab-btn" data-rule="cisco_ios">Cisco ACL</button>
+                <button class="modal-tab-btn" data-rule="cloudflare_waf">Cloudflare WAF</button>
+                <button class="modal-tab-btn" data-rule="aws_nacl">AWS NACL</button>
+            </div>
+            <div class="modal-body">
+                <p id="ruleDesc" style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;"></p>
+                <div class="code-preview-box">
+                    <pre><code id="ruleCode">Loading...</code></pre>
+                    <button id="copyRuleBtn" class="btn-copy" type="button">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        <span id="copyRuleText">Copy Command</span>
+                    </button>
+                </div>
+                <div style="margin-top:14px;">
+                    <span style="font-size:11px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em;">Rollback / Release Command:</span>
+                    <pre style="margin-top:6px; background:var(--bg-surface-elevated); padding:8px 10px; border-radius:4px; border:1px solid var(--border-base); overflow-x:auto;"><code id="ruleRollback" class="mono" style="font-size:11.5px; color:var(--text-secondary);"></code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="app.js"></script>
     <script src="extras.js"></script>
+    <script src="soar.js"></script>
 </body>
 
 </html>

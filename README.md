@@ -8,10 +8,12 @@ A high-performance Security Operations Center (SOC) dashboard that evaluates net
 ## Key Capabilities
 
 - **Real-Time Telemetry & Scoring**: Evaluates live streaming flows against 65 network features; outputs classification verdicts, confidence intervals, anomaly reconstruction scores, and Shannon uncertainty estimates.
+- **Active Defense & SOAR Mitigation Engine**: Automated containment and quarantine lease tracking with countdown timers, dynamic multi-platform defensive rule generation (Linux `iptables`, `nftables`, Windows Defender Firewall PowerShell, Suricata/Snort 3, Cisco IOS ACL, Cloudflare WAF, and AWS VPC NACL), and predefined SOAR playbooks (`PB-01` through `PB-05`).
 - **Role-Based Access Control (RBAC)**: Secure multi-user SQLite identity store with `bcrypt` salt hashing, JWT session cookies (`HttpOnly`, `SameSite=Lax`), and WebSocket upgrade authentication.
 - **Multi-View Operations Console**:
   - **Live Threat Feed (`#/live`)**: Real-time KPI metrics, streaming flow telemetry table, hostile IP ranking, targeted ports distribution, score histogram, and 60-second Holt linear exponential forecast.
-  - **Incidents & Triage (`#/incidents`)**: MITRE ATT&CK 5-stage progression pipeline, multi-flow correlation clusters, and alert triage queue with slide-out deep inspection drawer.
+  - **Incidents & Triage (`#/incidents`)**: MITRE ATT&CK 5-stage progression pipeline, multi-flow correlation clusters, 1-click active containment, and alert triage queue with slide-out deep inspection drawer.
+  - **Active Defense & SOAR (`#/soar`)**: Live quarantine lease tracking, countdown timers, manual host isolation, and interactive incident response playbooks.
   - **Model Health & XAI (`#/models`)**: Precision, recall, and support matrices; confusion matrix heatmap; calibration curves; and on-demand Kernel/Tree SHAP explainability.
   - **Data Ingestion (`#/ingestion`)** *(Admin only)*: Switch between CIC-IDS2017 replay scenarios, live directory watchers, and ad-hoc PCAP/PCAPNG/CSV packet uploads.
   - **Access Control (`#/users`)** *(Admin only)*: Provision operator accounts, manage role permissions, inspect last active timestamps, and deactivate users.
@@ -83,7 +85,8 @@ Predictive-IDS/
 │   ├── pcap.py                  # PCAP/PCAPNG packet dissector & flow engine
 │   ├── forecast.py              # Holt exponential smoothing & risk evaluation
 │   ├── stream.py                # Replay stream state & ring buffer
-│   └── extras.py                # Incidents, MITRE ATT&CK correlation & SHAP router
+│   ├── extras.py                # Incidents, MITRE ATT&CK correlation & SHAP router
+│   └── soar.py                  # SOAR engine, quarantine leases & firewall rule generator
 │
 ├── frontend/                    # Single-Page SOC application assets
 │   ├── index.html               # Main application shell & navigation
@@ -91,6 +94,7 @@ Predictive-IDS/
 │   ├── style.css                # Enterprise design system (dark/light themes)
 │   ├── app.js                   # Application state, chart controls & UI routing
 │   ├── extras.js                # Kill-chain visualizer, incident queue & XAI
+│   ├── soar.js                  # SOAR console, live countdown timers & rule modal
 │   └── chart.umd.min.js         # Local Chart.js fallback
 │
 ├── scripts/                     # Operational utilities & automation
@@ -102,9 +106,10 @@ Predictive-IDS/
 │   ├── check_setup.py           # Dependency verification script
 │   └── diagnose_xgb.py          # Model sanity checker
 │
-├── tests/                       # Comprehensive test suites (54 passing tests)
+├── tests/                       # Comprehensive test suites (59 passing tests)
 │   ├── __init__.py
 │   ├── test_auth.py             # Authentication, RBAC, session & user lifecycle
+│   ├── test_soar.py             # SOAR active defense, rule synthesis & playbooks
 │   ├── testapp.py               # Core API endpoints, state & control flows
 │   ├── test_csv_processing.py   # CSV parsing, feature alignment & alias resolution
 │   ├── test_pcap_processing.py  # PCAP/PCAPNG parsing & CICFlowMeter flow extraction
@@ -228,6 +233,16 @@ Tabbed client-side routing preserves active background WebSocket telemetry acros
 | `GET` | `/api/auth/users` | Admin | Lists all provisioned operator accounts. |
 | `POST` | `/api/auth/users` | Admin | Provisions a new user account with role. |
 | `DELETE` | `/api/auth/users/{id}` | Admin | Deactivates an operator account. |
+
+### Active Defense & SOAR Mitigation
+| Method | Endpoint | Access Level | Description |
+| :--- | :--- | :--- | :--- |
+| GET | /api/soar/quarantine | Authenticated | Lists active and historical quarantine leases with countdown timers. |
+| POST | /api/soar/block | Analyst, Admin | Enforces quarantine lease on hostile IP with duration (5m, 15m, 1h, perm). |
+| POST | /api/soar/release | Analyst, Admin | Unblocks and releases an actively quarantined IP. |
+| GET | /api/soar/rules/{ip} | Authenticated | Generates defensive firewall rules (iptables, nftables, PowerShell, Suricata, Cisco, Cloudflare, AWS). |
+| GET | /api/soar/playbooks | Authenticated | Lists predefined incident response playbooks (PB-01 to PB-05). |
+| POST | /api/soar/playbook/execute | Analyst, Admin | Executes automated mitigation playbook against an incident or target IP. |
 
 ### Telemetry & Operations
 | Method | Endpoint | Access Level | Description |
