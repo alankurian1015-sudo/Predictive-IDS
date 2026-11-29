@@ -4,8 +4,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
 const num = (x, d = 2) => (x === null || x === undefined ? "n/a" : Number(x).toFixed(d));
 const pct = (x, d = 0) => (x === null || x === undefined ? "n/a" : (x * 100).toFixed(d) + "%");
 const COLORS = {
-    Benign: "#10b981", "DoS/DDoS": "#f43f5e", Recon: "#fb923c", "Brute force": "#a855f7",
-    "Web attack": "#38bdf8", Botnet: "#f472b6", Infiltration: "#c084fc", Exploit: "#e879f9", Other: "#94a3b8"
+    Benign: "#2e9e6b", "DoS/DDoS": "#d64545", Recon: "#e08a1e", "Brute force": "#8a5cd6",
+    "Web attack": "#2a7de1", Botnet: "#b83a8f", Infiltration: "#7a4a2a", Exploit: "#444444", Other: "#888888"
 };
 const FAMILIES = ["Benign", "DoS/DDoS", "Recon", "Brute force", "Web attack", "Botnet", "Infiltration", "Exploit", "Other"];
 
@@ -319,25 +319,25 @@ function initCharts() {
     const gridColor = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)";
     if (typeof Chart !== "undefined") {
         Chart.defaults.color = textColor;
-        Chart.defaults.font.family = "'Geist', system-ui, -apple-system, sans-serif";
+        Chart.defaults.font.family = 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     }
     const base = {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
         scales: {
-            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'Geist Mono', monospace" } } },
-            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: "'Geist Mono', monospace" } } }
+            x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10, family: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' } } }
         },
         plugins: {
             tooltip: {
-                backgroundColor: "rgba(15, 19, 27, 0.94)",
-                borderColor: "rgba(255, 255, 255, 0.12)",
+                backgroundColor: isDark ? "#1c2128" : "#ffffff",
+                borderColor: isDark ? "#2d333b" : "#e1e6ee",
                 borderWidth: 1,
                 padding: 10,
-                cornerRadius: 8,
-                titleFont: { family: "'Geist', sans-serif", weight: '600' },
-                bodyFont: { family: "'Geist Mono', monospace" }
+                cornerRadius: 6,
+                titleFont: { family: 'system-ui, -apple-system, sans-serif', weight: '600' },
+                bodyFont: { family: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' }
             }
         }
     };
@@ -347,7 +347,7 @@ function initCharts() {
         options: {
             ...base, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
             elements: { line: { tension: 0.35, borderWidth: 1.75 } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } }
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: 'system-ui, -apple-system, sans-serif' } } } }
         }
     });
 
@@ -358,7 +358,7 @@ function initCharts() {
             responsive: true,
             maintainAspectRatio: false,
             scales: { x: { display: false }, y: { display: false } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } },
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: 'system-ui, -apple-system, sans-serif' } } } },
             cutout: "75%"
         }
     });
@@ -367,9 +367,9 @@ function initCharts() {
         type: "line", data: { labels: [], datasets: [] },
         options: {
             ...base, spanGaps: false,
-            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%", font: { family: "'Geist Mono', monospace" } } } },
+            scales: { y: { min: 0, max: 1, ticks: { callback: (v) => Math.round(v * 100) + "%", font: { family: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' } } } },
             elements: { line: { tension: 0.35, borderWidth: 2 } },
-            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: "'Geist', sans-serif" } } } }
+            plugins: { ...base.plugins, legend: { position: "bottom", labels: { boxWidth: 8, font: { size: 11, family: 'system-ui, -apple-system, sans-serif' } } } }
         }
     });
 
@@ -499,7 +499,7 @@ function render(s) {
     // Top Source IPs
     if ($("topIps")) {
         $("topIps").innerHTML = s.top_ips.map(([ip, n]) =>
-            `<li><span class="mono" style="font-weight:600;">${esc(ip)}</span><span class="mono" style="color:var(--text-secondary); font-size:11px;">${n.toLocaleString()} flows</span></li>`).join("");
+            `<li style="display:flex; justify-content:space-between; align-items:center; padding:3px 0;"><span class="mono" style="font-weight:600;">${esc(ip)}</span><span class="mono" style="color:var(--text-secondary); font-size:11.5px; margin-left:12px;">${n.toLocaleString()} flows</span></li>`).join("");
     }
 
     renderForecast(s.forecast);

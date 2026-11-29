@@ -5,31 +5,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enterprise Access Gateway · Predictive IDS</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-canvas: #090a0f;
-            --bg-card: rgba(18, 22, 31, 0.75);
-            --bg-elevated: #161c28;
-            --bg-hover: #1f2738;
-            --border-subtle: rgba(255, 255, 255, 0.05);
-            --border-base: rgba(255, 255, 255, 0.08);
-            --border-focus: #6366f1;
+            --bg-canvas: #0e1217;
+            --bg-card: #161b22;
+            --bg-elevated: #1c2128;
+            --bg-hover: #22272e;
+            --border-subtle: #21262d;
+            --border-base: #2d333b;
+            --border-focus: #58a6ff;
 
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
+            --text-primary: #e6ebf2;
+            --text-secondary: #adbac7;
+            --text-muted: #8b949e;
 
-            --primary: #6366f1;
-            --primary-hover: #4f46e5;
-            --status-critical: #f43f5e;
-            --status-critical-bg: rgba(244, 63, 94, 0.12);
-            --status-critical-border: rgba(244, 63, 94, 0.3);
+            --primary: #58a6ff;
+            --primary-hover: #388bfd;
+            --status-critical: #f85149;
+            --status-critical-bg: rgba(248, 81, 73, 0.12);
+            --status-critical-border: rgba(248, 81, 73, 0.35);
 
-            --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-mono: 'Geist Mono', 'JetBrains Mono', monospace;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
         *, *::before, *::after {
@@ -43,10 +40,6 @@
             align-items: center;
             justify-content: center;
             background: var(--bg-canvas);
-            background-image: 
-                radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.16) 0%, transparent 60%),
-                radial-gradient(circle at 15% 85%, rgba(168, 85, 247, 0.08) 0%, transparent 50%),
-                radial-gradient(circle at 85% 85%, rgba(14, 165, 233, 0.06) 0%, transparent 50%);
             padding: 24px;
             font-family: var(--font-sans);
             color: var(--text-primary);
