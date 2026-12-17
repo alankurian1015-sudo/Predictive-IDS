@@ -150,11 +150,11 @@ Clone the repository and install dependencies:
 git clone https://github.com/alankurian1015-sudo/Predictive-IDS.git
 cd Predictive-IDS
 
-python -m venv .venv
+python -m venv .venv-pids
 # Windows:
-.\.venv\Scripts\activate
+.\.venv-pids\Scripts\activate
 # Linux/macOS:
-source .venv/bin/activate
+source .venv-pids/bin/activate
 
 pip install -r requirements.txt
 ```
@@ -275,7 +275,7 @@ Tabbed client-side routing preserves active background WebSocket telemetry acros
 The project includes an automated test suite covering unit validation, packet extraction, integration workflows, negative test cases, and authentication lifecycle:
 
 ```powershell
-.\.venv\Scripts\pytest -v
+.\.venv-pids\Scripts\pytest -v
 ```
 
 ### Test Coverage Highlights (54 Passed)
